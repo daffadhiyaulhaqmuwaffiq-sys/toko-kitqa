@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout - TokoKita</title>
+<style>
+:root{--blue:#2563eb;--dark:#1e293b;--muted:#64748b;--line:#e2e8f0;--bg:#f8fafc}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--dark);font-family:"Segoe UI",Arial,sans-serif}
+.navbar{background:#fff;border-bottom:1px solid var(--line);padding:16px 5%;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:24px;color:var(--blue);text-decoration:none}.nav-links{display:flex;gap:20px;list-style:none;padding:0;margin:0}.nav-links a{color:var(--dark);text-decoration:none}
+.container{width:90%;max-width:1000px;margin:32px auto}.title{border-left:4px solid var(--blue);padding-left:12px}
+.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:22px}.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px}
+label{display:block;margin:14px 0 6px;font-weight:700}input,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}textarea{resize:vertical}
+.row{display:flex;justify-content:space-between;gap:15px;padding:12px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.total{font-size:20px;font-weight:800;color:var(--blue);padding-top:18px;display:flex;justify-content:space-between}
+.btn{width:100%;margin-top:18px;padding:13px;border:0;border-radius:8px;background:var(--blue);color:#fff;font-weight:700;font-size:16px;cursor:pointer}
+.btn:disabled{opacity:.6;cursor:not-allowed}.msg{margin-top:14px;padding:12px;border-radius:8px;background:#fee2e2;color:#991b1b;display:none}
+.hint{color:var(--muted);font-size:14px;line-height:1.5}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav class="navbar">
+<a href="katalog.html" class="logo">TokoKita</a>
+<ul class="nav-links"><li><a href="katalog.html">Katalog</a></li><li><a href="keranjang.html">Keranjang</a></li><li><a href="akun.html">Akun</a></li></ul>
+</nav>
+<main class="container">
+<h1 class="title">Checkout Pesanan</h1>
+<div class="grid">
+<section class="card">
+<h2>Informasi Pengiriman</h2>
+<form id="form-checkout">
+<label for="nama">Nama Penerima</label>
+<input id="nama" name="nama" maxlength="120" required>
+<label for="telepon">Nomor HP / WhatsApp</label>
+<input id="telepon" name="telepon" type="tel" maxlength="25" required>
+<label for="alamat">Alamat Lengkap</label>
+<textarea id="alamat" name="alamat" rows="4" maxlength="1000" required></textarea>
+<p class="hint">Pastikan nama, nomor telepon, dan alamat sudah benar.</p>
+<button class="btn" id="btn-checkout" type="submit">Buat Pesanan</button>
+<div class="msg" id="pesan" role="alert"></div>
+</form>
+</section>
+<aside class="card">
+<h2>Ringkasan Belanja</h2>
+<div id="items"></div>
+<div class="total"><span>Total</span><span id="grand-total">Rp0</span></div>
+<p class="hint">Total pesanan akan dihitung kembali oleh server ketika pesanan disimpan.</p>
+</aside>
+</div>
+</main>
+<script src="auth.js"></script>
+<script>
+(function(){
+const session=ambilSesi()||JSON.parse(localStorage.getItem("userLogin")||"null");
+if(!session){alert("Silakan masuk terlebih dahulu.");window.location.replace("akun.html");return}
+let cart=[];
+try{cart=JSON.parse(localStorage.getItem("keranjangBelanja")||"[]")}catch(e){cart=[]}
+if(!Array.isArray(cart)||cart.length===0){alert("Keranjang masih kosong.");window.location.replace("keranjang.html");return}
+const fmt=n=>"Rp "+Number(n||0).toLocaleString("id-ID");
+document.getElementById("nama").value=session.nama||"";
+document.getElementById("telepon").value=session.telepon||"";
+document.getElementById("alamat").value=session.alamat||"";
+let total=0;
+const items=document.getElementById("items");
+cart.forEach(item=>{const qty=Math.max(1,Number(item.qty)||1),price=Number(item.harga)||0;const row=document.createElement("div");row.className="row";const name=document.createElement("span");name.textContent=(item.nama||"Produk")+" × "+qty;const amount=document.createElement("strong");amount.textContent=fmt(price*qty);row.append(name,amount);items.append(row);total+=price*qty});
+document.getElementById("grand-total").textContent=fmt(total);
+document.getElementById("form-checkout").addEventListener("submit",async function(event){
+event.preventDefault();
+const button=document.getElementById("btn-checkout"),message=document.getElementById("pesan");
+button.disabled=true;button.textContent="Menyimpan pesanan...";message.style.display="none";
+try{
+const response=await fetch("checkout.php",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+nama:document.getElementById("nama").value.trim(),
+telepon:document.getElementById("telepon").value.trim(),
+alamat:document.getElementById("alamat").value.trim(),
+items:cart
+})});
+const data=await response.json();
+if(!response.ok||data.status!=="success")throw new Error(data.message||"Checkout gagal.");
+localStorage.removeItem("keranjangBelanja");
+window.location.href="bayar.php?order_id="+encodeURIComponent(data.order_id);
+}catch(error){message.textContent=error.message||"Tidak dapat menyimpan pesanan.";message.style.display="block";button.disabled=false;button.textContent="Coba Lagi"}
+});
+})();
+</script>
+</body>
+</html>
